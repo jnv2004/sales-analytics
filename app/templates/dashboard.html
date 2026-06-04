@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — sales-analytics{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block body %}
+<div class="app-layout">
+  {% set active = 'dashboard' %}
+  {% include "partials/sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>Dashboard</h1>
+        <p class="page-subtitle">Revenue intelligence &amp; performance overview</p>
+      </div>
+      <div class="header-actions">
+        <div class="filter-bar">
+          <select id="filter-period" class="filter-select">
+            <option value="">All Time</option>
+            <option value="30">Last 30 Days</option>
+            <option value="90">Last 90 Days</option>
+            <option value="365">Last Year</option>
+          </select>
+          <select id="filter-region" class="filter-select">
+            <option value="">All Regions</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="loadDashboard()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M1 4l4 8 4-4 4 6 4-4 4 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Refresh
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid" id="kpi-grid">
+      <div class="kpi-card skeleton"><div class="kpi-inner"></div></div>
+      <div class="kpi-card skeleton"><div class="kpi-inner"></div></div>
+      <div class="kpi-card skeleton"><div class="kpi-inner"></div></div>
+      <div class="kpi-card skeleton"><div class="kpi-inner"></div></div>
+      <div class="kpi-card skeleton"><div class="kpi-inner"></div></div>
+    </div>
+
+    <!-- Charts Row 1 -->
+    <div class="charts-row">
+      <div class="chart-card chart-large">
+        <div class="chart-header">
+          <div>
+            <h3>Revenue Trend</h3>
+            <span class="chart-subtitle">Monthly performance over time</span>
+          </div>
+          <div class="chart-controls">
+            <button class="chart-btn active" onclick="setRevenuePeriod('monthly', this)">Monthly</button>
+            <button class="chart-btn" onclick="setRevenuePeriod('daily', this)">Daily</button>
+            <button class="chart-btn" onclick="setRevenuePeriod('yearly', this)">Yearly</button>
+          </div>
+        </div>
+        <div class="chart-body"><canvas id="revenueChart"></canvas></div>
+      </div>
+
+      <div class="chart-card chart-small">
+        <div class="chart-header">
+          <div>
+            <h3>Sales by Category</h3>
+            <span class="chart-subtitle">Revenue distribution</span>
+          </div>
+        </div>
+        <div class="chart-body"><canvas id="categoryChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Charts Row 2 -->
+    <div class="charts-row">
+      <div class="chart-card chart-medium">
+        <div class="chart-header">
+          <h3>Top Products</h3>
+          <span class="chart-subtitle">By revenue</span>
+        </div>
+        <div class="chart-body"><canvas id="productsChart"></canvas></div>
+      </div>
+
+      <div class="chart-card chart-medium">
+        <div class="chart-header">
+          <h3>Regional Performance</h3>
+          <span class="chart-subtitle">Revenue by region</span>
+        </div>
+        <div class="chart-body"><canvas id="regionChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Tables Row -->
+    <div class="tables-row">
+      <div class="table-card">
+        <div class="table-header">
+          <h3>Top Customers</h3>
+          <a href="/analytics" class="link-subtle">View all →</a>
+        </div>
+        <div class="table-body" id="top-customers-table">
+          <div class="table-loading">Loading...</div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <h3>Recent Sales</h3>
+          <a href="#" class="link-subtle">Export →</a>
+        </div>
+        <div class="table-body" id="recent-sales-table">
+          <div class="table-loading">Loading...</div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+let revenueChart, categoryChart, productsChart, regionChart;
+let dashboardData = {};
+
+async function loadDashboard() {
+  const token = localStorage.getItem('access_token');
+  const periodDays = document.getElementById('filter-period').value;
+  const region = document.getElementById('filter-region').value;
+
+  let params = new URLSearchParams();
+  if (periodDays) {
+    const d = new Date();
+    d.setDate(d.getDate() - parseInt(periodDays));
+    params.set('start_date', d.toISOString().split('T')[0]);
+  }
+  if (region) params.set('region', region);
+
+  try {
+    const res = await fetch(`/api/dashboard/kpis?${params}`, {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    if (res.status === 401) { window.location.href = '/login'; return; }
+    dashboardData = await res.json();
+    renderKPIs(dashboardData.kpis);
+    renderRevenueChart(dashboardData.revenue_trends);
+    renderCategoryChart(dashboardData.by_category);
+    renderProductsChart(dashboardData.top_products);
+    renderRegionChart(dashboardData.by_region);
+    renderTopCustomers(dashboardData.top_customers);
+    await loadRecentSales();
+  } catch(e) {
+    console.error(e);
+  }
+}
+
+function renderKPIs(kpis) {
+  if (!kpis) return;
+  const grid = document.getElementById('kpi-grid');
+  const growth = kpis.monthly_growth || 0;
+  const growthClass = growth >= 0 ? 'positive' : 'negative';
+  const growthIcon = growth >= 0 ? '↑' : '↓';
+
+  grid.innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-icon kpi-revenue">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <div class="kpi-data">
+        <div class="kpi-label">Total Revenue</div>
+        <div class="kpi-value">${fmt(kpis.total_revenue)}</div>
+        <div class="kpi-badge ${growthClass}">${growthIcon} ${Math.abs(growth).toFixed(1)}% this month</div>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon kpi-orders">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div class="kpi-data">
+        <div class="kpi-label">Total Orders</div>
+        <div class="kpi-value">${(kpis.total_orders || 0).toLocaleString()}</div>
+        <div class="kpi-badge neutral">All time</div>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon kpi-profit">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M22 12h-4l-3 9L9 3l-3 9H2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="kpi-data">
+        <div class="kpi-label">Total Profit</div>
+        <div class="kpi-value">${fmt(kpis.total_profit)}</div>
+        <div class="kpi-badge neutral">Net margin</div>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon kpi-aov">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v4l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div class="kpi-data">
+        <div class="kpi-label">Avg Order Value</div>
+        <div class="kpi-value">${fmt(kpis.avg_order_value)}</div>
+        <div class="kpi-badge neutral">Per transaction</div>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon kpi-customers">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M16 3.13a4 4 0 010 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M21 21v-2a4 4 0 00-3-3.87" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div class="kpi-data">
+        <div class="kpi-label">Total Customers</div>
+        <div class="kpi-value">${(kpis.total_customers || 0).toLocaleString()}</div>
+        <div class="kpi-badge neutral">Unique buyers</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderRevenueChart(data) {
+  const ctx = document.getElementById('revenueChart').getContext('2d');
+  if (revenueChart) revenueChart.destroy();
+  const labels = (data || []).map(d => d.period ? d.period.substring(0,7) : '');
+  const revenues = (data || []).map(d => d.revenue);
+  const profits = (data || []).map(d => d.profit);
+
+  revenueChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Revenue',
+          data: revenues,
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99,102,241,0.08)',
+          fill: true,
+          tension: 0.4,
+          pointRadius: 4,
+          pointBackgroundColor: '#6366f1',
+          borderWidth: 2
+        },
+        {
+          label: 'Profit',
+          data: profits,
+          borderColor: '#22c55e',
+          backgroundColor: 'rgba(34,197,94,0.05)',
+          fill: true,
+          tension: 0.4,
+          pointRadius: 3,
+          pointBackgroundColor: '#22c55e',
+          borderWidth: 2,
+          borderDash: [4, 4]
+        }
+      ]
+    },
+    options: chartDefaults('Revenue ($)')
+  });
+}
+
+function renderCategoryChart(data) {
+  const ctx = document.getElementById('categoryChart').getContext('2d');
+  if (categoryChart) categoryChart.destroy();
+  const colors = ['#6366f1','#8b5cf6','#a78bfa','#c4b5fd','#ddd6fe','#ede9fe'];
+  categoryChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: (data||[]).map(d => d.category),
+      datasets: [{
+        data: (data||[]).map(d => d.revenue),
+        backgroundColor: colors,
+        borderWidth: 0,
+        hoverOffset: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#94a3b8', font: { family: 'DM Sans' }, boxWidth: 10 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${fmt(ctx.raw)}` } }
+      }
+    }
+  });
+}
+
+function renderProductsChart(data) {
+  const ctx = document.getElementById('productsChart').getContext('2d');
+  if (productsChart) productsChart.destroy();
+  productsChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: (data||[]).map(d => d.name.length > 18 ? d.name.substring(0,18)+'…' : d.name),
+      datasets: [{
+        label: 'Revenue',
+        data: (data||[]).map(d => d.revenue),
+        backgroundColor: 'rgba(99,102,241,0.75)',
+        borderRadius: 6,
+        borderSkipped: false,
+      }]
+    },
+    options: { ...chartDefaults('Revenue ($)'), indexAxis: 'y' }
+  });
+}
+
+function renderRegionChart(data) {
+  const ctx = document.getElementById('regionChart').getContext('2d');
+  if (regionChart) regionChart.destroy();
+  regionChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: (data||[]).map(d => d.region),
+      datasets: [
+        { label: 'Revenue', data: (data||[]).map(d => d.revenue), backgroundColor: 'rgba(99,102,241,0.75)', borderRadius: 4 },
+        { label: 'Profit', data: (data||[]).map(d => d.profit), backgroundColor: 'rgba(34,197,94,0.6)', borderRadius: 4 }
+      ]
+    },
+    options: chartDefaults('Amount ($)')
+  });
+}
+
+function renderTopCustomers(data) {
+  const el = document.getElementById('top-customers-table');
+  if (!data || data.length === 0) { el.innerHTML = '<div class="empty-state">No customer data yet</div>'; return; }
+  el.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Customer</th><th>Region</th><th>Orders</th><th>Total Spent</th></tr></thead>
+      <tbody>${data.map((c,i) => `
+        <tr>
+          <td><div class="cell-with-rank"><span class="rank">${i+1}</span>${c.name}</div></td>
+          <td><span class="badge-region">${c.region||'—'}</span></td>
+          <td>${c.order_count}</td>
+          <td class="font-mono">${fmt(c.total_spent)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function loadRecentSales() {
+  const token = localStorage.getItem('access_token');
+  const res = await fetch('/api/sales/?per_page=8', { headers: { 'Authorization': 'Bearer ' + token } });
+  const json = await res.json();
+  const el = document.getElementById('recent-sales-table');
+  const sales = json.sales || [];
+  if (sales.length === 0) { el.innerHTML = '<div class="empty-state">No sales data yet. <a href="/upload">Upload a dataset →</a></div>'; return; }
+  el.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Product</th><th>Customer</th><th>Amount</th><th>Status</th></tr></thead>
+      <tbody>${sales.map(s => `
+        <tr>
+          <td>${s.order_date}</td>
+          <td>${s.product_name||'—'}</td>
+          <td>${s.customer_name||'—'}</td>
+          <td class="font-mono">${fmt(s.total_amount)}</td>
+          <td><span class="status-badge status-${s.status}">${s.status}</span></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function setRevenuePeriod(period, btn) {
+  document.querySelectorAll('.chart-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const token = localStorage.getItem('access_token');
+  const res = await fetch(`/api/analytics/revenue?period=${period}`, { headers: { 'Authorization': 'Bearer ' + token } });
+  const json = await res.json();
+  renderRevenueChart(json.data);
+}
+
+function chartDefaults(yLabel) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#94a3b8', font: { family: 'DM Sans' } } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.raw)}` } }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b', font: { family: 'DM Sans' } } },
+      y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b', font: { family: 'DM Sans' }, callback: v => '$' + (v >= 1000 ? (v/1000).toFixed(0)+'k' : v) } }
+    }
+  };
+}
+
+function fmt(n) {
+  if (n === null || n === undefined) return '$0';
+  return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+loadDashboard();
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+order_date,product_name,customer_name,category,region,quantity,unit_price,total_amount,discount,profit,sales_channel
+2024-01-05,Laptop Pro X1,Acme Corp,Electronics,North America,2,1299.00,2598.00,0,898.00,Online
+2024-01-08,Wireless Headset,TechStart Ltd,Electronics,Europe,5,199.00,995.00,0,545.00,Retail
+2024-01-12,Office Chair Ergon,Global Solutions,Furniture,Asia Pacific,3,449.00,1347.00,5,711.00,Wholesale
+2024-01-15,Standing Desk 60",Bright Minds Co,Furniture,North America,1,699.00,699.00,0,319.00,Online
+2024-01-20,Mechanical Keyboard,Cloud Nine Inc,Electronics,Europe,8,159.00,1272.00,10,672.00,Partner
+2024-01-25,27" 4K Monitor,Swift Digital,Electronics,Asia Pacific,2,549.00,1098.00,0,478.00,Online
+2024-02-02,USB-C Hub 7-in-1,NovaTech Group,Accessories,North America,10,79.00,790.00,0,510.00,Online
+2024-02-07,Leather Notebook A5,Stellar Systems,Stationery,Middle East,20,24.00,480.00,0,320.00,Retail
+2024-02-11,Noise-Cancel Earbuds,Peak Performance,Electronics,Europe,4,249.00,996.00,5,556.00,Online
+2024-02-14,Desk Lamp Smart,Fusion Labs,Accessories,North America,6,89.00,534.00,0,324.00,Online
+2024-02-19,Webcam 4K Pro,Infinity Works,Electronics,Asia Pacific,3,189.00,567.00,0,327.00,Wholesale
+2024-02-22,Ergonomic Mouse,BlueSky Analytics,Accessories,North America,7,69.00,483.00,0,308.00,Online
+2024-03-01,Laptop Pro X1,TechStart Ltd,Electronics,Europe,1,1299.00,1299.00,0,449.00,Online
+2024-03-05,27" 4K Monitor,Acme Corp,Electronics,North America,3,549.00,1647.00,10,957.00,Wholesale
+2024-03-10,Office Chair Ergon,Cloud Nine Inc,Furniture,Europe,4,449.00,1796.00,0,956.00,Partner
+2024-03-15,Wireless Headset,Global Solutions,Electronics,Asia Pacific,6,199.00,1194.00,5,654.00,Retail
+2024-03-20,Mechanical Keyboard,Bright Minds Co,Electronics,North America,12,159.00,1908.00,15,1068.00,Online
+2024-03-25,Standing Desk 60",NovaTech Group,Furniture,North America,2,699.00,1398.00,0,638.00,Online
+2024-04-03,USB-C Hub 7-in-1,Swift Digital,Accessories,Asia Pacific,15,79.00,1185.00,0,765.00,Retail
+2024-04-08,Noise-Cancel Earbuds,Stellar Systems,Electronics,Middle East,5,249.00,1245.00,10,685.00,Online
+2024-04-12,Laptop Pro X1,Peak Performance,Electronics,Europe,2,1299.00,2598.00,5,1048.00,Online
+2024-04-18,Ergonomic Mouse,Fusion Labs,Accessories,North America,10,69.00,690.00,0,440.00,Wholesale
+2024-04-22,Webcam 4K Pro,Acme Corp,Electronics,North America,4,189.00,756.00,0,436.00,Online
+2024-04-29,Desk Lamp Smart,BlueSky Analytics,Accessories,North America,8,89.00,712.00,10,432.00,Online
+2024-05-04,27" 4K Monitor,TechStart Ltd,Electronics,Europe,2,549.00,1098.00,0,478.00,Partner
+2024-05-09,Office Chair Ergon,Infinity Works,Furniture,Asia Pacific,5,449.00,2245.00,0,1195.00,Wholesale
+2024-05-14,Wireless Headset,Bright Minds Co,Electronics,North America,9,199.00,1791.00,5,981.00,Online
+2024-05-19,Leather Notebook A5,Cloud Nine Inc,Stationery,Europe,30,24.00,720.00,0,480.00,Retail
+2024-05-24,Mechanical Keyboard,Swift Digital,Electronics,Asia Pacific,7,159.00,1113.00,0,693.00,Online
+2024-05-29,Laptop Pro X1,Global Solutions,Electronics,Asia Pacific,3,1299.00,3897.00,10,1647.00,Online

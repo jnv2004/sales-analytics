@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}Upload Data — sales-analytics{% endblock %}
+{% block body %}
+<div class="app-layout">
+  {% set active = 'upload' %}
+  {% include "partials/sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>Upload Data</h1>
+        <p class="page-subtitle">Import CSV or Excel sales datasets for automated analysis</p>
+      </div>
+    </div>
+
+    <div class="upload-grid">
+      <!-- Upload Zone -->
+      <div class="upload-section">
+        <div class="upload-card">
+          <h3>Upload Dataset</h3>
+          <p class="section-subtitle">Supports CSV and Excel files up to 50MB</p>
+
+          <div class="upload-zone" id="upload-zone">
+            <input type="file" id="file-input" accept=".csv,.xlsx,.xls" style="display:none" />
+            <div class="upload-zone-content" id="upload-zone-content">
+              <div class="upload-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><polyline points="17 8 12 3 7 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><line x1="12" y1="3" x2="12" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </div>
+              <p class="upload-primary">Drag &amp; drop your file here</p>
+              <p class="upload-secondary">or <button class="link-btn" onclick="document.getElementById('file-input').click()">browse to upload</button></p>
+              <div class="upload-formats">
+                <span class="format-badge">CSV</span>
+                <span class="format-badge">XLSX</span>
+                <span class="format-badge">XLS</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="file-selected hidden" id="file-selected">
+            <div class="file-info">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke="#6366f1" stroke-width="1.8"/><polyline points="14 2 14 8 20 8" stroke="#6366f1" stroke-width="1.8"/></svg>
+              <div>
+                <div class="file-name" id="selected-filename">—</div>
+                <div class="file-size" id="selected-filesize">—</div>
+              </div>
+            </div>
+            <button class="btn-icon" onclick="clearFile()">✕</button>
+          </div>
+
+          <div id="upload-progress" class="hidden">
+            <div class="progress-label">
+              <span id="progress-status">Processing...</span>
+              <span id="progress-pct">0%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+          </div>
+
+          <div id="upload-error" class="alert alert-error hidden"></div>
+          <div id="upload-success" class="alert alert-success hidden"></div>
+
+          <button class="btn btn-primary btn-full" id="upload-btn" onclick="uploadFile()" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            Upload &amp; Process
+          </button>
+        </div>
+
+        <!-- Format Guide -->
+        <div class="upload-card">
+          <h3>Expected Data Format</h3>
+          <p class="section-subtitle">Column names are auto-detected, but these are recognized</p>
+          <div class="columns-grid">
+            <div class="column-item"><span class="col-tag">order_date</span> Date of sale</div>
+            <div class="column-item"><span class="col-tag">product_name</span> Product identifier</div>
+            <div class="column-item"><span class="col-tag">customer_name</span> Buyer name</div>
+            <div class="column-item"><span class="col-tag">quantity</span> Units sold</div>
+            <div class="column-item"><span class="col-tag">unit_price</span> Price per unit</div>
+            <div class="column-item"><span class="col-tag">total_amount</span> Total sale value</div>
+            <div class="column-item"><span class="col-tag">category</span> Product category</div>
+            <div class="column-item"><span class="col-tag">region</span> Sales region</div>
+            <div class="column-item"><span class="col-tag">discount</span> Discount applied</div>
+            <div class="column-item"><span class="col-tag">profit</span> Net profit</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Upload History -->
+      <div class="upload-history-section">
+        <div class="upload-card">
+          <div class="card-header-row">
+            <h3>Upload History</h3>
+            <button class="btn btn-ghost btn-sm" onclick="loadHistory()">Refresh</button>
+          </div>
+          <div id="upload-history">
+            <div class="table-loading">Loading...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+let selectedFile = null;
+
+// Drag & Drop
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  zone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFileSelect(file);
+});
+zone.addEventListener('click', () => document.getElementById('file-input').click());
+document.getElementById('file-input').addEventListener('change', e => {
+  if (e.target.files[0]) handleFileSelect(e.target.files[0]);
+});
+
+function handleFileSelect(file) {
+  const allowed = ['text/csv', 'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!['csv','xlsx','xls'].includes(ext)) {
+    showError('Only CSV and Excel files are supported');
+    return;
+  }
+  selectedFile = file;
+  document.getElementById('selected-filename').textContent = file.name;
+  document.getElementById('selected-filesize').textContent = formatBytes(file.size);
+  document.getElementById('file-selected').classList.remove('hidden');
+  document.getElementById('upload-zone').style.display = 'none';
+  document.getElementById('upload-btn').disabled = false;
+}
+
+function clearFile() {
+  selectedFile = null;
+  document.getElementById('file-selected').classList.add('hidden');
+  document.getElementById('upload-zone').style.display = '';
+  document.getElementById('upload-btn').disabled = true;
+  document.getElementById('file-input').value = '';
+}
+
+async function uploadFile() {
+  if (!selectedFile) return;
+  const btn = document.getElementById('upload-btn');
+  btn.disabled = true;
+  document.getElementById('upload-progress').classList.remove('hidden');
+  document.getElementById('upload-error').classList.add('hidden');
+  document.getElementById('upload-success').classList.add('hidden');
+
+  // Fake progress animation
+  let prog = 0;
+  const interval = setInterval(() => {
+    prog = Math.min(prog + Math.random() * 15, 85);
+    setProgress(prog, 'Uploading...');
+  }, 200);
+
+  const formData = new FormData();
+  formData.append('file', selectedFile);
+  const token = localStorage.getItem('access_token');
+
+  try {
+    const res = await fetch('/api/sales/upload', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token },
+      body: formData
+    });
+    clearInterval(interval);
+    const json = await res.json();
+    if (res.ok) {
+      setProgress(100, 'Complete!');
+      const r = json.file.cleaning_report || {};
+      document.getElementById('upload-success').innerHTML =
+        `✓ Processed <strong>${json.file.rows_cleaned}</strong> rows. ` +
+        `Removed ${r.duplicates_removed||0} duplicates, handled ${r.missing_values_handled||0} missing values.`;
+      document.getElementById('upload-success').classList.remove('hidden');
+      clearFile();
+      loadHistory();
+    } else {
+      showError(json.error || 'Upload failed');
+      setProgress(0, '');
+      document.getElementById('upload-progress').classList.add('hidden');
+    }
+  } catch(e) {
+    clearInterval(interval);
+    showError('Network error: ' + e.message);
+    document.getElementById('upload-progress').classList.add('hidden');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function setProgress(pct, label) {
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = Math.round(pct) + '%';
+  document.getElementById('progress-status').textContent = label;
+}
+
+function showError(msg) {
+  const el = document.getElementById('upload-error');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+async function loadHistory() {
+  const token = localStorage.getItem('access_token');
+  const res = await fetch('/api/sales/uploads', { headers: { 'Authorization': 'Bearer ' + token } });
+  const json = await res.json();
+  const el = document.getElementById('upload-history');
+  const files = json.files || [];
+  if (files.length === 0) {
+    el.innerHTML = '<div class="empty-state">No uploads yet. Upload your first dataset above.</div>';
+    return;
+  }
+  el.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>File</th><th>Rows</th><th>Status</th><th>Date</th><th></th></tr></thead>
+      <tbody>${files.map(f => `
+        <tr>
+          <td>
+            <div class="file-cell">
+              <span class="file-ext-badge">${f.file_type.toUpperCase()}</span>
+              <div>
+                <div class="file-name-sm">${f.original_filename}</div>
+                <div class="file-size-sm">${formatBytes(f.file_size)}</div>
+              </div>
+            </div>
+          </td>
+          <td>${f.rows_cleaned}/${f.rows_processed}</td>
+          <td><span class="status-badge status-${f.status}">${f.status}</span></td>
+          <td>${new Date(f.upload_date).toLocaleDateString()}</td>
+          <td><button class="btn-danger-sm" onclick="deleteFile(${f.id})">Delete</button></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function deleteFile(id) {
+  if (!confirm('Delete this file and all associated sales data?')) return;
+  const token = localStorage.getItem('access_token');
+  await fetch(`/api/sales/uploads/${id}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } });
+  loadHistory();
+}
+
+function formatBytes(b) {
+  if (!b) return '—';
+  if (b < 1024) return b + ' B';
+  if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+  return (b/(1024*1024)).toFixed(1) + ' MB';
+}
+
+loadHistory();
+</script>
+{% endblock %}

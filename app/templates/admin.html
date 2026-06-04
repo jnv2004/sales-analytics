@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Admin — sales-analytics{% endblock %}
+{% block body %}
+<div class="app-layout">
+  {% set active = 'admin' %}
+  {% include "partials/sidebar.html" %}
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>Admin Panel</h1>
+        <p class="page-subtitle">Platform management &amp; system overview</p>
+      </div>
+    </div>
+
+    <!-- Platform Stats -->
+    <div id="admin-stats" class="kpi-grid" style="grid-template-columns: repeat(4, 1fr)">
+      <div class="kpi-card skeleton"><div class="kpi-inner"></div></div>
+      <div class="kpi-card skeleton"><div class="kpi-inner"></div></div>
+      <div class="kpi-card skeleton"><div class="kpi-inner"></div></div>
+      <div class="kpi-card skeleton"><div class="kpi-inner"></div></div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tab-nav" style="margin-top:2rem">
+      <button class="tab-btn active" onclick="showAdminTab('users', this)">Users</button>
+      <button class="tab-btn" onclick="showAdminTab('files', this)">Uploaded Files</button>
+    </div>
+
+    <!-- Users Tab -->
+    <div id="admin-tab-users" class="tab-content active chart-card" style="padding:1.5rem">
+      <div class="card-header-row" style="margin-bottom:1rem">
+        <h3>All Users</h3>
+        <button class="btn btn-ghost btn-sm" onclick="loadUsers()">Refresh</button>
+      </div>
+      <div id="users-table" class="table-loading">Loading...</div>
+    </div>
+
+    <!-- Files Tab -->
+    <div id="admin-tab-files" class="tab-content chart-card" style="padding:1.5rem">
+      <div class="card-header-row" style="margin-bottom:1rem">
+        <h3>All Uploaded Files</h3>
+        <div style="display:flex;gap:0.5rem">
+          <select id="file-status-filter" class="filter-select" onchange="loadFiles()">
+            <option value="">All Statuses</option>
+            <option value="completed">Completed</option>
+            <option value="error">Error</option>
+            <option value="processing">Processing</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="loadFiles()">Refresh</button>
+        </div>
+      </div>
+      <div id="files-table" class="table-loading">Loading...</div>
+    </div>
+  </main>
+</div>
+
+<script>
+const token = localStorage.getItem('access_token');
+
+function showAdminTab(name, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('admin-tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'files') loadFiles();
+}
+
+async function loadStats() {
+  const res = await fetch('/api/admin/stats', { headers: { 'Authorization': 'Bearer ' + token } });
+  if (res.status === 403) { document.getElementById('admin-stats').innerHTML = '<div class="alert alert-error">Admin access required</div>'; return; }
+  const s = await res.json();
+  document.getElementById('admin-stats').innerHTML = `
+    <div class="kpi-card"><div class="kpi-icon kpi-customers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><div class="kpi-data"><div class="kpi-label">Total Users</div><div class="kpi-value">${s.total_users}</div><div class="kpi-badge neutral">${s.active_users} active</div></div></div>
+    <div class="kpi-card"><div class="kpi-icon kpi-orders"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke="currentColor" stroke-width="1.8"/><polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8"/></svg></div><div class="kpi-data"><div class="kpi-label">Uploaded Files</div><div class="kpi-value">${s.total_files}</div><div class="kpi-badge ${s.error_files > 0 ? 'negative' : 'neutral'}">${s.error_files} errors</div></div></div>
+    <div class="kpi-card"><div class="kpi-icon kpi-revenue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 17l4-4 4 2 4-6 4 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi-data"><div class="kpi-label">Total Sales Records</div><div class="kpi-value">${s.total_sales.toLocaleString()}</div><div class="kpi-badge neutral">In database</div></div></div>
+    <div class="kpi-card"><div class="kpi-icon kpi-aov"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="2" y="3" width="20" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><div class="kpi-data"><div class="kpi-label">Products / Customers</div><div class="kpi-value">${s.total_products} / ${s.total_customers}</div><div class="kpi-badge neutral">Unique entities</div></div></div>
+  `;
+}
+
+async function loadUsers() {
+  const res = await fetch('/api/admin/users', { headers: { 'Authorization': 'Bearer ' + token } });
+  if (!res.ok) { document.getElementById('users-table').innerHTML = '<div class="alert alert-error">Failed to load users</div>'; return; }
+  const json = await res.json();
+  const users = json.users || [];
+  document.getElementById('users-table').innerHTML = users.length === 0 ? '<div class="empty-state">No users</div>' :
+    `<table class="data-table"><thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
+    <tbody>${users.map(u => `<tr>
+      <td>${u.id}</td>
+      <td><strong>${u.username}</strong></td>
+      <td>${u.email}</td>
+      <td><span class="status-badge ${u.role === 'admin' ? 'status-admin' : 'status-completed'}">${u.role}</span></td>
+      <td><span class="status-badge ${u.is_active ? 'status-completed' : 'status-error'}">${u.is_active ? 'Active' : 'Inactive'}</span></td>
+      <td>${u.last_login ? new Date(u.last_login).toLocaleDateString() : 'Never'}</td>
+      <td>
+        <button class="btn-sm-action" onclick="toggleUser(${u.id}, ${!u.is_active})">${u.is_active ? 'Deactivate' : 'Activate'}</button>
+        <button class="btn-sm-action" onclick="toggleRole(${u.id}, '${u.role === 'admin' ? 'user' : 'admin'}')">${u.role === 'admin' ? 'Remove Admin' : 'Make Admin'}</button>
+      </td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+async function toggleUser(id, active) {
+  await fetch(`/api/admin/users/${id}`, {
+    method: 'PUT',
+    headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ is_active: active })
+  });
+  loadUsers();
+}
+
+async function toggleRole(id, role) {
+  await fetch(`/api/admin/users/${id}`, {
+    method: 'PUT',
+    headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role })
+  });
+  loadUsers();
+}
+
+async function loadFiles() {
+  const status = document.getElementById('file-status-filter')?.value || '';
+  const url = '/api/admin/files' + (status ? `?status=${status}` : '');
+  const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token } });
+  const json = await res.json();
+  const files = json.files || [];
+  document.getElementById('files-table').innerHTML = files.length === 0 ? '<div class="empty-state">No files found</div>' :
+    `<table class="data-table"><thead><tr><th>ID</th><th>File</th><th>User</th><th>Rows</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+    <tbody>${files.map(f => `<tr>
+      <td>${f.id}</td>
+      <td><span class="file-ext-badge">${f.file_type.toUpperCase()}</span> ${f.original_filename}</td>
+      <td>User #${f.user_id}</td>
+      <td>${f.rows_cleaned}/${f.rows_processed}</td>
+      <td><span class="status-badge status-${f.status}">${f.status}</span></td>
+      <td>${new Date(f.upload_date).toLocaleDateString()}</td>
+      <td><button class="btn-danger-sm" onclick="adminDeleteFile(${f.id})">Delete</button></td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+async function adminDeleteFile(id) {
+  if (!confirm('Delete this file and all associated sales records? This cannot be undone.')) return;
+  await fetch(`/api/admin/files/${id}`, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } });
+  loadFiles();
+  loadStats();
+}
+
+loadStats();
+loadUsers();
+</script>
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Register — sales-analytics{% endblock %}
+{% block body %}
+<div class="auth-wrapper">
+  <div class="auth-visual">
+    <div class="auth-visual-content">
+      <div class="brand-mark">sales-analytics</div>
+      <h2>Start uncovering revenue intelligence today.</h2>
+      <p>Upload your first dataset and get automated KPIs, trend analysis, and forecasts in seconds.</p>
+      <div class="auth-feature-list">
+        <div class="auth-feature">✦ Automated data cleaning pipeline</div>
+        <div class="auth-feature">✦ Real-time KPI dashboards</div>
+        <div class="auth-feature">✦ Revenue forecasting with ML</div>
+        <div class="auth-feature">✦ Customer segmentation analysis</div>
+      </div>
+    </div>
+  </div>
+  <div class="auth-form-panel">
+    <div class="auth-form-inner">
+      <div class="auth-logo">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#6366f1"/><path d="M8 22L14 10l6 8 4-5" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        sales-analytics
+      </div>
+      <h1>Create your account</h1>
+      <p class="auth-subtitle">Get full access to the analytics platform</p>
+
+      <div id="auth-error" class="alert alert-error hidden"></div>
+      <div id="auth-success" class="alert alert-success hidden"></div>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" placeholder="yourname" required minlength="3" />
+        </div>
+        <div class="form-group">
+          <label for="email">Email address</label>
+          <input type="email" id="email" name="email" placeholder="you@company.com" required />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" placeholder="Min. 6 characters" required minlength="6" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="register-btn">
+          <span>Create account</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </form>
+
+      <p class="auth-switch">Already have an account? <a href="/login">Sign in</a></p>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('register-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('register-btn');
+  const errorEl = document.getElementById('auth-error');
+  const successEl = document.getElementById('auth-success');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Creating account...';
+  errorEl.classList.add('hidden');
+
+  const data = {
+    username: document.getElementById('username').value,
+    email: document.getElementById('email').value,
+    password: document.getElementById('password').value
+  };
+
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const json = await res.json();
+    if (res.ok) {
+      localStorage.setItem('access_token', json.access_token);
+      localStorage.setItem('user', JSON.stringify(json.user));
+      successEl.textContent = 'Account created! Redirecting...';
+      successEl.classList.remove('hidden');
+      setTimeout(() => window.location.href = '/dashboard', 1200);
+    } else {
+      const details = json.details ? Object.values(json.details).join(' ') : '';
+      errorEl.textContent = json.error + (details ? ': ' + details : '');
+      errorEl.classList.remove('hidden');
+    }
+  } catch (err) {
+    errorEl.textContent = 'Network error. Please try again.';
+    errorEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>Create account</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+});
+</script>
+{% endblock %}

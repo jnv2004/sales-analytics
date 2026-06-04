@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Login — sales-analytics{% endblock %}
+{% block body %}
+<div class="auth-wrapper">
+  <div class="auth-visual">
+    <div class="auth-visual-content">
+      <div class="brand-mark">sales-analytics</div>
+      <h2>Turn raw data into strategic advantage.</h2>
+      <p>Upload sales datasets, visualize KPIs, and surface insights automatically.</p>
+      <div class="auth-stat-row">
+        <div class="auth-stat"><span>10k+</span>Datasets Analyzed</div>
+        <div class="auth-stat"><span>98%</span>Data Accuracy</div>
+        <div class="auth-stat"><span>3s</span>Avg Report Time</div>
+      </div>
+    </div>
+  </div>
+  <div class="auth-form-panel">
+    <div class="auth-form-inner">
+      <div class="auth-logo">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#6366f1"/><path d="M8 22L14 10l6 8 4-5" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        sales-analytics
+      </div>
+      <h1>Welcome back</h1>
+      <p class="auth-subtitle">Sign in to your analytics workspace</p>
+
+      <div id="auth-error" class="alert alert-error hidden"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="email">Email address</label>
+          <input type="email" id="email" name="email" placeholder="you@company.com" required />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="login-btn">
+          <span>Sign in</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </form>
+
+      <p class="auth-switch">Don't have an account? <a href="/register">Create one</a></p>
+
+      <div class="demo-credentials">
+        <span>Demo:</span> demo@sales-analytics.com / demo1234
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('login-btn');
+  const errorEl = document.getElementById('auth-error');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Signing in...';
+  errorEl.classList.add('hidden');
+
+  const data = {
+    email: document.getElementById('email').value,
+    password: document.getElementById('password').value
+  };
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const json = await res.json();
+    if (res.ok) {
+      localStorage.setItem('access_token', json.access_token);
+      localStorage.setItem('user', JSON.stringify(json.user));
+      window.location.href = '/dashboard';
+    } else {
+      errorEl.textContent = json.error || 'Login failed';
+      errorEl.classList.remove('hidden');
+    }
+  } catch (err) {
+    errorEl.textContent = 'Network error. Please try again.';
+    errorEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>Sign in</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+});
+</script>
+{% endblock %}
